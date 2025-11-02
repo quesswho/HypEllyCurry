@@ -1,5 +1,5 @@
 CXX := g++
-TARGET := hypercurves
+TARGET := hypellycurry
 
 CXXFLAGS := -std=c++17 -Wall -Wextra -O3
 LDLIBS := -lflint -lmpfr -lgmp -lm

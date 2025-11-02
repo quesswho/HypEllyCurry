@@ -23,12 +23,75 @@
 */
 
 #include "flint/flint.h"
-#include "flint/arb.h"
+#include "flint/fq_nmod.h"
 
-int main(){
-    arb_t x;
-    arb_init(x);
-    arb_const_pi(x, 10000 * 3.33);
-    arb_printn(x, 10000, 0); flint_printf("\n");
-    arb_clear(x);
+using llu = unsigned long long;
+
+llu ipow(llu base, int exp) { // returns 0 on overflow
+    if(exp==0) return 1;
+    else if(!(exp%2)) return ipow(base*base,exp/2);
+    else if(exp==1) return base;
+    return base*ipow(base*base,(exp-1)/2);
+}
+
+int main() {
+    int characteristic = 5;
+    int degree = 2;
+
+    llu q = ipow(characteristic, degree);
+
+    fq_nmod_ctx_t ctx; // Context for finite field operation
+    fq_nmod_ctx_init_conway_ui(ctx, characteristic, degree, "hello"); // Initialize context for F_{5^3} using Conway polynomial
+
+    // Generator of the field
+    fq_nmod_t gen;
+    fq_nmod_init(gen, ctx);
+    fq_nmod_gen(gen, ctx);
+    
+
+    int b = 3;
+
+    // y²=x³+x+B
+    int count = 0;
+    
+    fq_nmod_t B;
+    fq_nmod_init(B, ctx);
+    fq_nmod_set_ui(B, b, ctx);
+
+    if(fq_nmod_is_square(B, ctx)) {
+        count += 2; // If B is a square, add 2 points for x=0
+    }
+
+    fq_nmod_t x, rhs; // Elements in the finite field
+    fq_nmod_init(x, ctx);
+    fq_nmod_one(x, ctx);
+    fq_nmod_init(rhs, ctx);
+    for (llu i = 0; i < q-1; i++) { // Iterate all elements in F_q
+        fq_nmod_pow_ui(rhs, x, 3, ctx); // Compute x³
+        fq_nmod_add(rhs, rhs, x, ctx); // Add x
+        fq_nmod_add(rhs, rhs, B, ctx); // Add B
+
+        // Check if rhs is a quadratic residue
+        if(fq_nmod_is_zero(rhs, ctx)) { // If rhs == 0, one solution
+            count+=1;
+            fq_nmod_print_pretty(x, ctx);
+            flint_printf(": %d\n", i);
+
+        } else if (fq_nmod_is_square(rhs, ctx)) {
+            count+=2;
+        }
+        fq_nmod_mul(x, x, gen, ctx); // Set x-coordinate
+    }
+
+    count++; // Account for point at infinity
+
+    printf("Number of points on the curve y²=x³+x+%d over F_{%d^%d}: %d\n", b, characteristic, degree, count);
+
+    fq_nmod_clear(rhs, ctx);
+    fq_nmod_clear(x, ctx);
+    fq_nmod_clear(B, ctx);
+    fq_nmod_ctx_clear(ctx);
+
+    return 0;
+
 }
